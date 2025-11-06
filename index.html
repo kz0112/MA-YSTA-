@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="kk">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Маңғыстау — Ескерткіштер картасы (Google Maps)</title>
+
+  <!-- Google Maps Places & JS қажет болады. API_KEY-ті өз API кілтіңмен алмастыр -->
+  <style>
+    :root{
+      --accent:#C77C3D; --bg:#fbf9f6; --card:#ffffff; --muted:#666;
+    }
+    html,body{height:100%;margin:0;font-family:Poppins, Roboto, sans-serif;background:var(--bg);color:#222}
+    .header{
+      height:140px;background:linear-gradient(180deg, rgba(199,124,61,0.12), rgba(230,214,196,0.06));
+      display:flex;align-items:center;gap:18px;padding:22px 28px;box-sizing:border-box;
+      background-image: linear-gradient(135deg, rgba(199,124,61,0.08) 0%, rgba(0,0,0,0) 30%), url('https://i.imgur.com/6XQZ3r6.jpg');
+      background-size:cover;background-position:center;
+    }
+    .logo {
+  width: 85px;
+  height: 85px;
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+  border: 3px solid rgba(255,255,255,0.8);
+  background: rgba(255,255,255,0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.3s ease;
+}
+.logo:hover {
+  transform: scale(1.07);
+}
+.logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+    .title h1{margin:0;font-size:20px} .title p{margin:6px 0 0;color:var(--muted);font-size:13px}
+    .container{display:grid;grid-template-columns:360px 1fr;gap:0;height:calc(100% - 180px)}
+    .sidebar{padding:18px;background:linear-gradient(180deg,#fff, #fbf6f1);overflow:auto;border-right:1px solid rgba(0,0,0,0.04)}
+    .search{display:flex;gap:8px;margin-bottom:12px}
+    .search input{flex:1;padding:10px;border-radius:10px;border:1px solid #eee;box-shadow:inset 0 1px 0 rgba(0,0,0,0.02)}
+    .btn{padding:9px 12px;border-radius:10px;border:none;background:var(--accent);color:#fff;cursor:pointer;box-shadow:0 6px 18px rgba(199,124,61,0.18)}
+    .list{display:flex;flex-direction:column;gap:8px}
+    .item{background:var(--card);padding:10px;border-radius:10px;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
+    .item:hover{transform:translateY(-6px);box-shadow:0 18px 40px rgba(0,0,0,0.06)}
+    .item h4{margin:0;font-size:14px;color:#0b3954}
+    .item p{margin:6px 0 0;color:var(--muted);font-size:13px}
+    #map{width:100%;height:100%}
+    .info-img{width:100%;height:auto;border-radius:8px;margin-bottom:8px;display:block}
+    .fade-up{animation:fadeUp .36s ease both}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+    .footer-note{font-size:12px;color:var(--muted);margin-top:10px}
+    @media(max-width:900px){ .container{grid-template-columns:1fr} .sidebar{position:absolute;z-index:1000;left:10px;top:120px;width:320px;max-height:70vh} }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="logo">
+        <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT9XMoTC5IN1t_cZ9m9LBDcKnVM-nOja9_tnPUa9gdFfbpFuAxrsEEnAqEk3mB24NG6S78&usqp=CAU" alt="Маңғыстау логотипі">
+      </div>
+    <div class="title">
+      <h1>Маңғыстау — тарихи және мәдени ескерткіштер</h1>
+      <p>Картадан нысанды таңдаңыз — фото және ақпарат көрсетіледі. </p>
+    </div>
+  </div>
+
+  <div class="container">
+    <aside class="sidebar">
+     
+
+      <div class="list" id="list"></div>
+         </aside>
+
+    <div id="map"></div>
+  </div>
+
+  <!-- MarkerClusterer -->
+  <script src="https://unpkg.com/@googlemaps/markerclustererplus/dist/index.min.js"></script>
+
+  <!-- Google Maps JS - өз API кілтіңді осы жерде қой: -->
+  <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDAzqnz47MxIJWQTbS7UOtmFgPLPExaotI&libraries=places" async defer></script>
+
+  <script>
+  // КОД: Google Maps дайын болғаннан кейін іске қосылады
+  function initApp() {
+    // Қазақстан орталығы және бастапқы zoom (Маңғыстауды көрсету үшін zoom аздап жақындатыңыз)
+    const centerKZ = {lat: 48.0196, lng: 66.9237};
+    const map = new google.maps.Map(document.getElementById('map'), {
+      center: {lat:44.5, lng:52.0}, // бастапқы фокус — Mangystau
+      zoom: 7,
+      styles: [ /* жеңіл, тыныш карталық стиль қосу (optional) */ ],
+      gestureHandling: 'greedy',
+      mapTypeControl: false,
+      streetViewControl: false,
+      fullscreenControl: true
+    });
+
+    // Places autocomplete (іздеу өрісі)
+    const input = document.getElementById("pac-input");
+    const autocomplete = new google.maps.places.Autocomplete(input);
+    autocomplete.bindTo('bounds', map);
+
+    autocomplete.addListener('place_changed', () => {
+      const place = autocomplete.getPlace();
+      if(!place.geometry) return;
+      map.panTo(place.geometry.location);
+      map.setZoom(12);
+    });
+
+    // Деректер: массив объектілер (name, lat, lng, img, desc, region)
+    // Мұнда 20 Маңғыстау нысаны + 10 республикалық мысал берілген.
+    const monuments = [
+      // --- МАҢҒЫСТАУ: 20 нысан (аты, координаттар шамамен/бірақ нақтыларды үстін тексеріп қой)
+      {name:'Бекет ата жерасты мешіті', lat:43.59609, lng:54.07617,
+        img:'https://upload.wikimedia.org/wikipedia/commons/thumb/b/bf/Beket-Ata_%28Oglandy%29.jpg/1200px-Beket-Ata_%28Oglandy%29.jpg',
+        desc:`Бекет ата — Маңғыстаудың киелі әулиелерінің бірі.<br>
+XVIII ғасырда өмір сүрген Бекет Мырзағұлұлы — халықтың ұстазы, сопылық ілімнің таратушысы.<br>
+Оғыланды жерасты мешіті табиғи әктаста қашалып салынған және бүгінде рухани зиярат орны болып саналады.<br>
+Мешіт бөлмелерінде намаз оқуға, дәріс өткізуге арналған орындар бар.<br>
+Бекет ата — ел бірлігі мен имандылықтың символы.`, region:'Маңғыстау'},
+      {name:'Шопан ата жерасты мешіті', lat:44.20000, lng:52.20000,
+        img:'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRGuSmikppGfC6Gb5sBz6EAcIMPvZ9XAY0vlg&s',
+        desc:`Шопан ата — Маңғыстаудағы көне жерасты мешіттердің бірі.<br>
+Әулие Шопан ата түркі дәуірінен қалған сопылық дәстүрдің көрнекті өкілі саналады.<br>
+Мешіт әктасты жартасқа қашалып салынған, ішкі құрылымы қарапайым әрі қасиетті атмосферасымен ерекшеленеді.<br>
+Бүгінде бұл жер рухани тәубе мен дұға ету орны ретінде зияратшылар көп келетін мекен.`, region:'Маңғыстау'},
+      {name:'Қараман ата мешіті', lat:44.30000, lng:52.10000,
+        img:'https://upload.wikimedia.org/wikipedia/kk/2/2b/%D2%9A%D0%B0%D1%80%D0%B0%D0%BC%D0%B0%D0%BD_%D0%B0%D1%82%D0%B0_%D2%9B%D0%BE%D1%80%D1%8B%D0%BC%D1%8B.jpg',
+        desc:`Қараман ата мешіті — Маңғыстау өңіріндегі ерекше жерасты сәулет ескерткіші.<br>
+Әулие Қараман ата ислам дінін насихаттаған тұлғалардың бірі саналады.<br>
+Мешіттің ішкі құрылымы қарапайым, бірақ рухани тыныштық сыйлайды.<br>
+Бұл орын халық арасында қасиетті мекен ретінде қабылданған және жыл сайын зиярат етушілер үзілмейді.`, region:'Маңғыстау'},
+      {name:'Сұлтан епе мешіті', lat:44.25000, lng:52.05000,
+        img:'https://upload.wikimedia.org/wikipedia/kk/6/62/%D0%A1%D2%B1%D0%BB%D1%82%D0%B0%D0%BD_%D0%B0%D0%BF%D0%B5_%D2%9B%D0%BE%D1%80%D1%8B%D0%BC%D1%8B.jpg',
+        desc:`Сұлтан епе мешіті — Маңғыстаудағы көне діни және мәдени кешендердің бірі.<br>
+Әулие Сұлтан епе XII–XIII ғасырларда өмір сүрген, сопылық ілімнің көрнекті өкілі болған.<br>
+Мешіт пен медресе жерасты үлгісінде салынған, тас қашаумен безендірілген.<br>
+Бұл қасиетті мекен — рухани ізденіс пен тәубенің символы, зияратшылар жиі келетін орын.`, region:'Маңғыстау'},
+      {name:'Қызылқала қалашығы', lat:44.24688, lng:51.98713,
+        img:'https://upload.wikimedia.org/wikipedia/kk/9/92/%D2%9A%D1%8B%D0%B7%D1%8B%D0%BB%D2%9B%D0%B0%D0%BB%D0%B0_%D2%9B%D0%B0%D0%BB%D0%B0%D1%81%D1%8B._%D2%9A%D0%B0%D0%B7%D0%B1%D0%B0_%D0%B6%D2%B1%D0%BC%D1%8B%D1%81%D1%82%D0%B0%D1%80%D1%8B.jpg',
+        desc:'Ортағасырлық Қызылқала қалашығы — Маңғыстау өңіріндегі маңызды тарихи ескерткіштердің бірі. Бұл жерден сауда, қолөнер және мәдени өмірдің дамығанын көрсететін археологиялық жәдігерлер табылған. Қалашық көне Шығыс пен Батыс арасындағы сауда жолының бойында орналасқан.', region:'Маңғыстау'},
+      {name:'Шерқала тауы', lat:44.25472, lng:52.00611,
+        img:'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQx-KTCh15ro0YMBHVaeeJ_41Fm2-6V6sjS4Q&s',
+        desc:'Шерқала тауы — Маңғыстаудың ең көрікті табиғи ескерткіштерінің бірі. Тау алыстан алып киіз үйге немесе арыстанға ұқсайды, сондықтан «Шерқала» (арыстан қала) деп аталған. Ол ертеде қорған әрі бақылау бекеті ретінде пайдаланылған, бүгінде туристер мен саяхатшылардың сүйікті нысаны.', region:'Маңғыстау'},
+      {name:'Отпан тау', lat:44.18000, lng:52.12000,
+        img:'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRkQtNU8FUcThtPfTOuCXDA-3BQqrBEX4Za5A&s',
+        desc:'Отпан тау — Маңғыстау өңірінің ең биік және қасиетті орындарының бірі. Ежелден ел бірлігі мен тәуелсіздіктің нышаны саналады. Мұнда жыл сайын «Амал» мерекесі кезінде алау жағылып, халықтық шаралар өтеді.',
+        region:'Маңғыстау'},
+      {name:'Борқұдық керуен-сарайы', lat:44.00000, lng:52.50000,
+        img:'https://mangystau.inmap.kz/uploads/images/large_whatsapp_image_2025-03-04_at_150649_(1)__543188454f5dca49f2adf086e1ecb7e1.jpeg',
+        desc:'Борқұдық керуен-сарайы — XIII–XIV ғасырларға жататын Ұлы Жібек жолы бойындағы сауда және демалыс орны. Бұл жерде керуендер тоқтап, тауар алмасқан. Нысан аймақтың ортағасырлық сауда мәдениетін айқындайды.', region:'Маңғыстау'},
+      {name:'Айрақты петроглифтері', lat:44.24697, lng:52.10701,
+        img:'https://mangystau.inmap.kz/uploads/images/large_airykty__334b372de5fae86844e06522b73ca7f5.jpg',
+        desc:'Айрақты петроглифтері — Маңғыстау өңіріндегі ең көне мәдени ескерткіштердің бірі. Бұл жартас суреттері қола дәуіріне (б.з.д. II–I мыңжылдықтар) жатады.<br><br>Петроглифтерде аңшылық көріністері, жануарлар мен адамдар бейнеленген. Олар ежелгі адамдардың дүниетанымы мен тұрмысын көрсетеді.', region:'Маңғыстау'},
+      {name:'Қаратау некрополі', lat:44.30000, lng:51.95000,
+        img:'https://qazaqgeography.kz/assets/media/kategoriya-gosudarstvennyy-prirodnyy-karatauskiy-zapovednik/24.jpg  ',
+        desc:'Қаратау некрополі — Маңғыстау өңіріндегі ең ірі археологиялық кешендердің бірі. Бұл жерде ортағасырлық және ерте жаңа дәуірге жататын қабірлер мен кесенелер орналасқан.<br><br>Некропольде сәулет өнерінің айрықша үлгілері сақталған: қойтас, құлпытас және мұнаралы бейіттер. Ол аймақ халқының діни наным-сенімдері мен жерлеу дәстүрлерінен сыр шертеді.', region:'Маңғыстау'},
+      {name:'Маңғыстау некрополі', lat:44.12000, lng:52.30000,
+        img:'https://astana.citypass.kz/wp-content/uploads/photo_393782.jpg',
+        desc:'Маңғыстау некрополі — аймақтағы ең үлкен тарихи зираттардың бірі. Мұнда бірнеше ғасырлар бойы жерленген тұлғалардың бейіттері мен күмбездері сақталған.<br><br>Кесенелер мен құлпытастар Маңғыстаудың сәулет дәстүрін айқын көрсетеді. Олар өңірдің діни және мәдени өмірінен мол мәлімет береді.', region:'Маңғыстау'},
+      {name:'Кендірлі қорымы', lat:44.15000, lng:52.00000,
+        img:'https://mangystau.inmap.kz/uploads/images/kentibaba2__0f7db02abc40dfd81be6d911b435e760.jpg',
+        desc:'Кендірлі қорымы — XV–XVII ғасырларға жататын тарихи жерлеу орны. Бұл жерден түрлі кезеңдерге тән құлпытастар мен қойтастар табылған.<br><br>Қорым аймақ халқының өмір салты мен наным-сенімдерін бейнелейді және археологиялық тұрғыдан маңызды ескерткіш болып саналады.', region:'Маңғыстау'},
+      {name:'Қызылөзен ескерткіштері', lat:44.05000, lng:51.90000,
+        img:'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSKF70G-qlqWOROIWG76QCb11J2gGk2nVPtWQ&s',
+        desc:'Қызылөзен ескерткіштері — археологиялық және этнографиялық тұрғыдан маңызды кешен. Мұнда ежелгі қоныстардың, тас қорымдардың және бейіттердің іздері кездеседі.<br><br>Бұл ескерткіштер Маңғыстау халқының көне дәуірден бері жалғасып келе жатқан мәдени және рухани өмірінің куәсі болып табылады.', region:'Маңғыстау'},
+      {name:'Тамшалы үңгірі', lat:44.35000, lng:52.40000,
+        img:'https://avatars.mds.yandex.net/i?id=e30b19944193e8c5518a0ac1e173fabba233aefc-4342942-images-thumbs&n=13',
+        desc:'Тамшалы үңгірі — табиғи үңгір мен сарқырама орналасқан ерекше ландшафт нысаны.<br><br>Бұл жер жергілікті халық арасында киелі орын ретінде құрметтеледі. Үңгірдің төбесінен үздіксіз тамшылап ағып тұратын суы — табиғаттың ғажайып құбылыстарының бірі.', region:'Маңғыстау'},
+      {name:'Ырғызбай қорымы', lat:44.22000, lng:52.20000,
+        desc:'Ырғызбай қорымы — батырға арналған ескерткіштер кешені. Мұнда қазақ халқының ерлік пен рухты дәріптейтін тарихи жәдігерлері сақталған.<br><br>Қорым халық жадындағы батырлар дәстүрінің символы ретінде қарастырылады.', region:'Маңғыстау'},
+      {name:'Қарашоқы қорымы', lat:44.20000, lng:51.90000,
+        img:'https://i.imgur.com/e0X7nqL.jpg',
+        desc:'Қарашоқы қорымы — қасиетті қабірлер тобы орналасқан тарихи орын. Мұнда көне дәуірлерден келе жатқан бейіттер мен тас мүсіндер бар.<br><br>Қорым халық арасында киелі орын ретінде құрметтеліп, жыл сайын зиярат етіледі.', region:'Маңғыстау'},
+      {name:'Бернияз некрополі', lat:44.18000, lng:51.95000,
+        img:'https://mangyshlak.kz/wp-content/uploads/2022/11/necropoli_cover.webp',
+        desc:'Бернияз некрополі — көне мазарлар кешені. Бұл жердегі сәулет үлгілері мен тас қашау өрнектері дәстүрлі Маңғыстау шеберлігінің айғағы.<br><br>Некрополь жергілікті мәдениеттің бай тарихын көрсетеді.', region:'Маңғыстау'},
+      {name:'Мықтыбай (Рәзия) күмбезтамы', lat:44.28000, lng:52.15000,
+        img:'https://mangystau.inmap.kz/uploads/images/large_whatsapp_image_2025-01-28_at_115955__5836d6d63003b04c732516a9d0a3c7aa.jpeg',
+        desc:'Мықтыбай (Рәзия) күмбезтамы — ХХ ғасырдың басында салынған сәулет ескерткіші.<br><br>Күмбездің құрылысында дәстүрлі ою-өрнек пен исламдық сәулет элементтері үйлескен. Ол өңірдің діни және мәдени өмірінің көрінісі.', region:'Маңғыстау'},
+      {name:'Шалғынбай күмбезтамы', lat:44.10000, lng:52.05000,
+        img:'https://mangystau.inmap.kz/uploads/images/large_whatsapp_image_2025-03-04_at_141804__841ec88901f8e47f4d018fe6467937df.jpeg',
+        desc:'Шалғынбай күмбезтамы — XIX–XX ғасырлардағы дәстүрлі күмбез сәулетінің тамаша үлгісі.<br><br>Мазар көне қолөнер мен тас қашаудың нәзік өрнектерін сақтаған. Бұл ескерткіш Маңғыстаудың бай рухани мұрасының бір бөлігі болып табылады.', region:'Маңғыстау'},
+    ];
+
+    // Icons + markers
+    const markers = [];
+    const infoWindow = new google.maps.InfoWindow();
+    const clusterMarkers = [];
+
+    // стильді appear-анимация үшін delay қолданамыз
+    monuments.forEach((m, i) => {
+      const position = {lat: m.lat, lng: m.lng};
+      const marker = new google.maps.Marker({
+        position,
+        map,
+        title: m.name,
+        animation: google.maps.Animation.DROP,
+        optimized: false
+      });
+
+      // InfoWindow HTML (image + desc)
+      const content = `
+        <div style="max-width:320px;font-family:Inter,Roboto,Arial;">
+          <h3 style="margin:4px 0 8px;color:#0b3954">${m.name}</h3>
+          ${m.img ? `<img src="${m.img}" alt="${m.name}" style="width:100%;border-radius:8px;margin-bottom:8px;object-fit:cover" onerror="this.style.display='none'"/>` : ''}
+          <div style="font-size:13px;color:#333;line-height:1.4">${m.desc}</div>
+          <div style="font-size:12px;color:#666;margin-top:8px">Өңір: ${m.region || '—'}</div>
+          <div style="font-size:12px;color:#666">Координат: ${m.lat.toFixed(5)}, ${m.lng.toFixed(5)}</div>
+        </div>
+      `;
+
+      marker.addListener('click', () => {
+        infoWindow.setContent(content);
+        infoWindow.open(map, marker);
+        // жеңіл zoom эффект
+        map.panTo(position);
+        map.setZoom(Math.max(map.getZoom(), 12));
+      });
+
+      markers.push(marker);
+      clusterMarkers.push(marker);
+
+      // sidebar item
+      const list = document.getElementById('list');
+      const node = document.createElement('div');
+      node.className = 'item fade-up';
+      node.style.animationDelay = (i * 20) + 'ms';
+      node.innerHTML = `<h4>${m.name}</h4><p>${m.desc.slice(0,100)}...</p>`;
+      node.addEventListener('click', () => {
+        google.maps.event.trigger(marker, 'click');
+      });
+      list.appendChild(node);
+    });
+
+    // Marker clustering
+    const markerCluster = new markerClusterer.MarkerClusterer({map, markers: clusterMarkers});
+
+    // Барлығын көрсету батырмасы
+    document.getElementById('fitBtn').addEventListener('click', () => {
+      const bounds = new google.maps.LatLngBounds();
+      markers.forEach(m => bounds.extend(m.getPosition()));
+      map.fitBounds(bounds, {padding: 60});
+    });
+
+    // Responsive mobile adjustments
+    if(window.innerWidth < 700) {
+      map.setZoom(6);
+    }
+  }
+
+  // Wait for Google Maps API to load, then init
+  function waitForGmaps() {
+    if(window.google && google.maps) {
+      initApp();
+    } else {
+      setTimeout(waitForGmaps, 200);
+    }
+  }
+  waitForGmaps();
+  </script>
+</body>
+</html>
